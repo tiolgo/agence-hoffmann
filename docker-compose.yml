@@ -1,0 +1,17 @@
+# Base de démonstration de l'Agence Hoffmann (Postgres seul, pas besoin de pgvector)
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: hoffmann
+      POSTGRES_PASSWORD: hoffmann
+      POSTGRES_DB: agence
+      TZ: Europe/Luxembourg
+    ports:
+      - "5436:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+volumes:
+  pgdata:

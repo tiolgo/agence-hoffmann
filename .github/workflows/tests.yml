@@ -1,0 +1,29 @@
+name: tests
+
+on: [push, pull_request]
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: hoffmann
+          POSTGRES_PASSWORD: hoffmann
+          POSTGRES_DB: agence
+        ports:
+          - 5436:5432
+        options: >-
+          --health-cmd "pg_isready -U hoffmann"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      # Les tests avec le vrai modèle (test_discrimination.py) sont sautés : pas d'Ollama en CI
+      - run: pytest -q

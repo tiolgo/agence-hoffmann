@@ -1,5 +1,7 @@
 # Agence Hoffmann – réponses aux prospects en 15 minutes
 
+[![tests](https://github.com/tiolgo/agence-hoffmann/actions/workflows/tests.yml/badge.svg)](https://github.com/tiolgo/agence-hoffmann/actions/workflows/tests.yml)
+
 > **English summary.** Email automation for a small real-estate agency in Luxembourg
 > (fictional client). Each incoming enquiry (property portals or direct email, in
 > French, German, English or Portuguese) becomes a ready-to-send **draft** in the
@@ -29,6 +31,78 @@ Pour chaque mail reçu, un brouillon est prêt dans la boîte de l'agent respons
 En plus : fiche prospect sans doublon, critères mémorisés, alertes « nouveau bien / baisse de prix / de nouveau disponible » pour ceux qui ont accepté, purge RGPD après 12 mois.
 
 **Principe :** *le LLM lit, le code décide, des textes validés écrivent.* Détails dans [docs/architecture.md](docs/architecture.md) et [docs/decisions_claudine.md](docs/decisions_claudine.md).
+
+```mermaid
+flowchart LR
+    M["Mail reçu<br/>portail ou direct"] --> L
+    subgraph lit ["Le LLM lit"]
+        L["Ollama, en local<br/>remplit un JSON imposé"]
+    end
+    subgraph decide ["Le code décide"]
+        V["Contrôles :<br/>rien d'inventé"] --> P["Prospect<br/>sans doublon"] --> B["Bien, similaires,<br/>créneaux (SQL)"]
+    end
+    subgraph ecrit ["Des textes validés écrivent"]
+        T["Blocs fr / de / en / pt"]
+    end
+    L --> V
+    B --> T --> D["Brouillon dans Outlook"] --> H["L'agent relit<br/>et envoie"]
+```
+
+## Exemple
+
+Un mail de test (`M02` dans `data/mails_dev.json`), passé dans le pipeline.
+
+**1. Le mail reçu**, via un portail, en allemand :
+
+```text
+De : noreply@habitat-nord.example      Reply-To : t.mueller@mail.example
+Objet : Neue Anfrage: DIK-2015
+
+HabitatNord – neue Kontaktanfrage
+Objekt-Nr.: DIK-2015
+Anfrageart: Besichtigung
+Name: Thomas Müller
+E-Mail: t.mueller@mail.example
+Telefon: +352 691 22 33 44
+Nachricht:
+Ist das Haus noch verfügbar? Wir würden es gerne besichtigen.
+```
+
+**2. Ce que le LLM rend** : uniquement ce JSON. Les champs vides sont omis ici. C'est l'extraction attendue des tests, celle que le faux modèle renvoie.
+
+```json
+{"langue": "de",
+ "contact": {"nom": "Thomas Müller", "telephone": "+352 691 22 33 44"},
+ "references": ["DIK-2015"],
+ "visite": {"demande": true}}
+```
+
+**3. Le brouillon créé par le code** dans la boîte de Marc Weber, l'agent responsable du bien, adressé au prospect et non au portail. DIK-2015 est vendu : les trois biens similaires viennent de la base (même type, commune ou commune voisine, prix ±15 %).
+
+```text
+À : t.mueller@mail.example
+Objet : Ihre Anfrage – DIK-2015
+Note interne : Prospect nouveau (#5) – via portail
+
+Guten Tag Thomas Müller,
+
+Vielen Dank für Ihre Nachricht und Ihr Interesse an unseren Immobilien.
+
+Die Immobilie DIK-2015 in Diekirch ist leider nicht mehr verfügbar (verkauft).
+Folgende ähnliche Immobilien könnten Sie interessieren:
+- DIK-2010: Haus in Diekirch, 150 m², 4 SZ, 640.000 €
+- DIK-2012: Haus in Diekirch, 145 m², 3 SZ, 615.000 €
+- ETB-1042: Haus in Ettelbruck, 165 m², 4 SZ, 685.000 €
+
+Möchten Sie per E-Mail benachrichtigt werden, sobald eine passende neue Immobilie
+verfügbar ist? Antworten Sie einfach mit „ja“ auf diese Nachricht.
+
+Für Fragen stehen wir Ihnen gerne zur Verfügung.
+
+Mit freundlichen Grüßen
+Marc Weber
+Agence Hoffmann Immobilier
+```
 
 ## Démarrer
 
